@@ -48,3 +48,16 @@ test('gallery and player introduction reference local assets with descriptive al
   assert.equal(players.length, 11);
   for (const [, base, webp] of players) assert.equal(webp, base + '.webp');
 });
+
+test('player intro keeps its title and photos sized when viewport units resolve to zero', () => {
+  const styles = read('src/styles.css');
+  assert.match(styles, /\.player-showcase\s*\{[^}]*container-type:\s*size\b/);
+  assert.match(styles, /\.player-showcase__copy h2\s*\{[^}]*white-space:\s*nowrap\b/);
+
+  // Check every breakpoint, including short phones with the browser controls visible.
+  for (const part of ['copy', 'player img', 'field']) {
+    const rules = styles.match(new RegExp('\\.player-showcase__' + part + '\\s*\\{[^}]*\\}', 'g'));
+    assert.ok(rules, part);
+    assert.doesNotMatch(rules.join('\n'), /(?:width|height)\s*:[^;{}]*\d[sdl]?v[wh]\b/i, part);
+  }
+});

@@ -1081,6 +1081,8 @@ button, input, textarea { font: inherit; }
   place-items: center;
   overflow: hidden;
   isolation: isolate;
+  /* 起動時に画面寸法が未確定でも、選手紹介の表示領域を基準にする。 */
+  container-type: size;
   color: #fff;
   background:
     radial-gradient(circle at 78% 22%, rgba(190, 223, 66, 0.24), transparent 18rem),
@@ -1120,11 +1122,11 @@ button, input, textarea { font: inherit; }
 
 .player-showcase__field {
   position: absolute;
-  right: -8vw;
-  bottom: -18vh;
+  right: -8%;
+  bottom: -18%;
   z-index: -1;
-  width: min(72vw, 900px);
-  height: min(44vh, 360px);
+  width: min(72%, 900px);
+  height: min(44%, 360px);
   border: 2px solid rgba(255, 255, 255, 0.42);
   border-radius: 50% 50% 0 0;
   background:
@@ -1136,10 +1138,10 @@ button, input, textarea { font: inherit; }
 
 .player-showcase__copy {
   position: absolute;
-  left: clamp(24px, 5vw, 72px);
-  top: clamp(92px, 15vh, 132px);
+  left: clamp(24px, 5%, 72px);
+  top: clamp(92px, 15%, 132px);
   z-index: 5;
-  width: min(330px, calc(36vw - 28px));
+  width: min(330px, calc(36% - 28px));
   padding: 16px 18px 15px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 18px;
@@ -1151,7 +1153,7 @@ button, input, textarea { font: inherit; }
 .player-showcase__copy p {
   margin: 0 0 6px;
   color: var(--lime);
-  font-size: clamp(0.66rem, 0.82vw, 0.82rem);
+  font-size: clamp(0.66rem, 0.82cqw, 0.82rem);
   font-weight: 950;
   letter-spacing: 0;
 }
@@ -1160,11 +1162,11 @@ button, input, textarea { font: inherit; }
   margin: 0;
   max-width: 100%;
   font-family: var(--font-display);
-  font-size: clamp(2.1rem, 3.6vw, 4rem);
+  font-size: clamp(1.875rem, 3.6cqw, 2.75rem);
   line-height: 0.92;
   letter-spacing: 0;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 
 .player-showcase__copy strong {
@@ -1180,11 +1182,11 @@ button, input, textarea { font: inherit; }
 
 .player-showcase__number {
   position: absolute;
-  right: clamp(24px, 8vw, 128px);
-  top: clamp(90px, 16vh, 150px);
+  right: clamp(24px, 8%, 128px);
+  top: clamp(90px, 16%, 150px);
   z-index: 2;
   font-family: var(--font-display);
-  font-size: clamp(7rem, 22vw, 18rem);
+  font-size: clamp(7rem, 22cqw, 18rem);
   line-height: 0.8;
   color: rgba(255, 255, 255, 0.1);
   -webkit-text-stroke: 2px rgba(255, 255, 255, 0.36);
@@ -1195,16 +1197,17 @@ button, input, textarea { font: inherit; }
   position: absolute;
   inset: 0;
   z-index: 4;
-  display: grid;
-  place-items: end center;
   margin: 0;
   pointer-events: none;
 }
 
 .player-showcase__player img {
+  position: absolute;
+  inset: auto 0 0;
+  margin-inline: auto;
   width: auto;
-  height: min(78vh, 780px);
-  max-width: min(56vw, 620px);
+  height: min(78%, 780px);
+  max-width: min(56%, 620px);
   object-fit: contain;
   object-position: center bottom;
   transform-origin: 50% 100%;
@@ -1222,8 +1225,8 @@ button, input, textarea { font: inherit; }
 
 .player-showcase__player figcaption {
   position: absolute;
-  right: clamp(24px, 8vw, 128px);
-  bottom: clamp(86px, 14vh, 132px);
+  right: clamp(24px, 8%, 128px);
+  bottom: clamp(86px, 14%, 132px);
   display: grid;
   gap: 2px;
   min-width: 126px;
@@ -1313,12 +1316,12 @@ button, input, textarea { font: inherit; }
 @keyframes playerCardIn {
   0% {
     opacity: 0;
-    transform: translate3d(-22vw, 4vh, 0) rotate(-8deg) scale(0.78);
+    transform: translate3d(-22cqw, 4cqh, 0) rotate(-8deg) scale(0.78);
     filter: drop-shadow(0 34px 38px rgba(0, 0, 0, 0.45));
   }
   18% { opacity: 1; }
   54% {
-    transform: translate3d(2vw, -1vh, 0) rotate(2deg) scale(1.05);
+    transform: translate3d(2cqw, -1cqh, 0) rotate(2deg) scale(1.05);
   }
   100% {
     opacity: 1;
@@ -1329,12 +1332,12 @@ button, input, textarea { font: inherit; }
 @keyframes playerCardInRight {
   0% {
     opacity: 0;
-    transform: translate3d(22vw, 4vh, 0) rotate(8deg) scale(0.78);
+    transform: translate3d(22cqw, 4cqh, 0) rotate(8deg) scale(0.78);
     filter: drop-shadow(0 34px 38px rgba(0, 0, 0, 0.45));
   }
   18% { opacity: 1; }
   54% {
-    transform: translate3d(-2vw, -1vh, 0) rotate(-2deg) scale(1.05);
+    transform: translate3d(-2cqw, -1cqh, 0) rotate(-2deg) scale(1.05);
   }
   100% {
     opacity: 1;
@@ -1363,7 +1366,7 @@ button, input, textarea { font: inherit; }
     top: 88px;
     left: 14px;
     right: auto;
-    width: min(220px, calc(100vw - 122px));
+    width: min(220px, calc(100% - 122px));
     padding: 10px 12px;
     border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 14px;
@@ -1377,11 +1380,8 @@ button, input, textarea { font: inherit; }
   }
 
   .player-showcase__copy h2 {
-    max-width: 100%;
-    font-size: clamp(1.28rem, 6.2vw, 1.72rem);
+    font-size: clamp(1.28rem, 6.2cqw, 1.72rem);
     line-height: 0.96;
-    white-space: normal;
-    overflow-wrap: anywhere;
   }
 
   .player-showcase__copy strong {
@@ -1396,20 +1396,16 @@ button, input, textarea { font: inherit; }
     left: auto;
     bottom: auto;
     z-index: 3;
-    width: min(92px, 24vw);
-    font-size: clamp(3.9rem, 19vw, 5.8rem);
+    font-size: clamp(3.9rem, 19cqw, 5.8rem);
     text-align: right;
     opacity: 0.42;
   }
 
-  .player-showcase__player {
-    place-items: end center;
-    padding: 136px 12px 76px 30px;
-  }
-
   .player-showcase__player img {
-    height: min(54vh, 500px);
-    max-width: min(80vw, 320px);
+    left: 18px;
+    bottom: 76px;
+    height: min(54%, 500px);
+    max-width: min(80%, 320px);
   }
 
   .player-showcase__player figcaption {
@@ -1424,10 +1420,10 @@ button, input, textarea { font: inherit; }
   }
 
   .player-showcase__field {
-    right: -28vw;
-    bottom: -12vh;
-    width: 120vw;
-    height: 34vh;
+    right: -28%;
+    bottom: -12%;
+    width: 120%;
+    height: 34%;
   }
 
   .player-showcase__skip {
@@ -1441,7 +1437,7 @@ button, input, textarea { font: inherit; }
     top: 68px;
     left: 12px;
     right: auto;
-    width: calc(100vw - 108px);
+    width: calc(100% - 108px);
     max-width: 214px;
     padding: 10px 11px;
   }
@@ -1451,7 +1447,7 @@ button, input, textarea { font: inherit; }
   }
 
   .player-showcase__copy h2 {
-    font-size: clamp(1.12rem, 6vw, 1.44rem);
+    font-size: clamp(1.12rem, 6cqw, 1.44rem);
     line-height: 1;
   }
 
@@ -1466,21 +1462,16 @@ button, input, textarea { font: inherit; }
     right: 8px;
     left: auto;
     bottom: auto;
-    width: 74px;
-    font-size: clamp(3.2rem, 17vw, 4.6rem);
+    font-size: clamp(3.2rem, 17cqw, 4.6rem);
     text-align: right;
     z-index: 3;
     opacity: 0.34;
   }
 
-  .player-showcase__player {
-    place-items: end center;
-    padding: 142px 10px 72px 28px;
-  }
-
   .player-showcase__player img {
-    height: min(42vh, 340px);
-    max-width: min(72vw, 228px);
+    bottom: 72px;
+    height: min(42%, 340px);
+    max-width: min(72%, 228px);
   }
 
   .player-showcase__player figcaption {
@@ -1501,10 +1492,10 @@ button, input, textarea { font: inherit; }
   }
 
   .player-showcase__field {
-    right: -40vw;
-    bottom: -10vh;
-    width: 132vw;
-    height: 29vh;
+    right: -40%;
+    bottom: -10%;
+    width: 132%;
+    height: 29%;
   }
 
   .player-showcase__skip {
