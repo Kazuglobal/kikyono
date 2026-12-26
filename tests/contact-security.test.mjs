@@ -176,3 +176,30 @@ test('valid requests for all supported grades and enquiry types match the server
     }
   }
 });
+
+test('monitor receives fixed outcomes only; health probes are silent and callbacks cannot disrupt contact mail', async () => {
+  const { env, ctx, quota, submit, messages } = setup();
+  const events = [];
+  const pending = [];
+  ctx.waitUntil = promise => pending.push(promise);
+  env.MONITOR = { report(...args) { events.push(args); } };
+  assert.equal((await submit({})).status, 400);
+  assert.equal((await submit()).status, 200);
+  assert.equal((await submit(form, { origin: 'https://invalid.example' })).status, 403);
+  assert.equal((await submit('x'.repeat(12289))).status, 413);
+  env.EMAIL.send = async () => null;
+  assert.equal((await submit()).status, 502);
+  quota.reserve = async () => false;
+  assert.equal((await submit()).status, 429);
+  quota.reserve = async () => { throw Error('unreachable'); };
+  assert.equal((await submit()).status, 503);
+  await Promise.all(pending);
+  assert.deepEqual(events, [['sent'], ['blocked'], ['blocked'], ['failed'], ['blocked'], ['unavailable']]);
+  assert.equal(messages.length, 1);
+  const other = setup();
+  other.ctx.waitUntil = ctx.waitUntil;
+  other.env.MONITOR = { async report() { throw Error('offline'); } };
+  assert.equal((await other.submit()).status, 200);
+  await Promise.all(pending);
+  assert.equal(other.messages.length, 1);
+});

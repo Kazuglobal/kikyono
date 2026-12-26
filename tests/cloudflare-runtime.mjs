@@ -4,7 +4,7 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, test } from 'node:test';
 import { readBuildOutput } from '@cloudflare/build-output-utils';
-import { Miniflare } from 'miniflare';
+import { Miniflare, Response as LocalResponse } from 'miniflare';
 import { securityHeaders } from '../server/headers.mjs';
 import { SITE } from '../server/contact.mjs';
 
@@ -29,7 +29,24 @@ const worker = {
 // Miniflare runs the bundled modules locally. Never use real addresses or remote email.
 assert.equal(worker.env.EMAIL.type, 'send-email');
 assert.ok(!worker.env.EMAIL.dev?.remote);
-const local = config => new Miniflare({ cf: false, host: '127.0.0.1', workers: [{ config }] });
+const monitorBuild = (await readBuildOutput(join(root, 'monitor'))).workers.default;
+const monitorModules = {};
+for (const [name, info] of Object.entries(monitorBuild.config.manifest.modules)) {
+  monitorModules[name] = { ...info, contents: readFileSync(join(monitorBuild.bundleDir, name), 'utf8') };
+}
+const monitor = {
+  ...monitorBuild.config,
+  manifest: { mainModule: 'worker.mjs', modulesRoot: monitorBuild.bundleDir, modules: monitorModules },
+  env: {
+    ...monitorBuild.config.env,
+    ALERT_RECIPIENT: { type: 'text', value: 'watch@example.test' },
+  },
+};
+assert.equal(monitor.env.EMAIL.type, 'send-email');
+assert.ok(!monitor.env.EMAIL.dev?.remote);
+const local = config => new Miniflare({
+  cf: false, host: '127.0.0.1', workers: [{ config }, { config: monitor }],
+});
 const mf = local(worker);
 after(() => mf.dispose());
 
@@ -188,4 +205,106 @@ test('SQLite quotas are independent per inbox, purge digests and expire daily ti
   const expired = await rpc({ name: 'daily', ms: 86_400_001 });
   assert.deepEqual(expired, { total: 0, digests: 0, scheduled: false });
   assert.equal(await reserve('daily', 11), true);
+});
+
+test('only a private service receives contact outcomes; monitoring has one schedule and no public route', () => {
+  assert.equal(monitor.name, 'kikyono-violets-monitor');
+  assert.equal(monitor.workersDev, false);
+  assert.equal(monitor.previewUrls, false);
+  assert.deepEqual(monitor.triggers, [{ type: 'scheduled', schedule: '* * * * *' }]);
+  assert.deepEqual(monitor.compatibilityFlags, ['global_fetch_strictly_public']);
+  assert.deepEqual(monitorBuild.config.env.ALERT_RECIPIENT, { type: 'secret' });
+  assert.deepEqual(monitor.env.EMAIL.allowedSenderAddresses, ['monitor@notify.kikyono-violets.xyz']);
+  if (build.rootConfig.buildContext.mode === 'production') {
+    assert.deepEqual(config.env.MONITOR, { type: 'worker', worker: monitor.name, exportName: 'ContactEvents' });
+  } else assert.equal(config.env.MONITOR, undefined);
+});
+
+// Run the deployed code in workerd with the local email simulator. The harness
+// and its state-reading methods exist in memory only, never in either bundle.
+test('real private RPC, scheduled handler and SQLite cooperate across concurrent calls', async t => {
+  const entry = `
+    import monitor, { MonitorLedger as Ledger } from './worker.mjs';
+    export { ContactEvents } from './worker.mjs';
+    export class MonitorLedger extends Ledger {
+      inspect() { return this.ctx.storage.kv.get('status') ?? null; }
+    }
+    export default {
+      async fetch(req, env, ctx) {
+        const stub = ctx.exports.MonitorLedger.getByName('production');
+        const { time, action } = await req.json();
+        if (action === 'tick') await monitor.scheduled({ scheduledTime: time }, env, ctx);
+        if (action === 'failure') await stub.contact('failed');
+        if (action === 'recovery') await stub.contact('sent');
+        return Response.json(await stub.inspect());
+      }
+    };
+  `;
+  let probes = 0;
+  const monitored = {
+    ...monitor, manifest: { ...monitor.manifest, mainModule: 'test.mjs', modules: {
+      ...monitorModules, 'test.mjs': { type: 'esm', contents: entry },
+    } },
+  };
+  const simulation = new Miniflare({ cf: false, host: '127.0.0.1', workers: [
+    { config: worker },
+    { config: monitored, dev: { outboundService: { type: 'fetcher', handler: async request => {
+      probes++;
+      const url = new URL(request.url);
+      if (url.hostname === 'cloudflare-dns.com') {
+        assert.equal(url.searchParams.get('type'), 'NS');
+        return LocalResponse.json({ Status: 0, Answer: ['jaziel', 'magnolia'].map(ns => ({
+          name: 'kikyono-violets.xyz', type: 2, data: ns + '.ns.cloudflare.com.',
+        })) });
+      }
+      if (url.protocol === 'http:') return LocalResponse.redirect(SITE + '/', 301);
+      if (url.hostname.startsWith('www.')) return LocalResponse.redirect(SITE + url.pathname + url.search, 307);
+      if (url.pathname === '/api/contact') {
+        assert.equal(await request.text(), '{}');
+        return LocalResponse.json({ success: false }, { status: 400, headers: { ...securityHeaders, 'Cache-Control': 'no-store' } });
+      }
+      const path = url.pathname === '/' ? '/index.html' : url.pathname;
+      assert.ok(!path.includes('..'));
+      return new LocalResponse(readFileSync(join(assetsDir, path)), { headers: { ...securityHeaders, 'Cache-Control': 'no-transform' } });
+    } } } },
+  ] });
+  t.after(() => simulation.dispose());
+  const watch = await simulation.getWorker(monitor.name);
+  const call = async action => {
+    const time = Math.floor(Date.now() / 86_400_000) * 86_400_000;
+    const res = await watch.fetch('https://local.test/check', { method: 'POST', body: JSON.stringify({ time, action }) });
+    assert.equal(res.status, 200);
+    return res.json();
+  };
+  assert.equal(await call('inspect'), null);
+  await Promise.all([call('tick'), call('tick')]);
+  assert.equal(probes, 14);
+  let state = await call('inspect');
+  assert.equal(state.sequence, 1);
+  assert.deepEqual(state.open, {});
+  assert.deepEqual(state.pending, []);
+  await Promise.all([call('failure'), call('failure')]);
+  state = await call('inspect');
+  assert.equal(state.sequence, 2);
+  assert.equal(state.totals.failures, 2);
+  assert.deepEqual(Object.keys(state.open), ['delivery']);
+  assert.deepEqual(state.pending, []);
+  if (config.env.MONITOR) {
+    const site = await simulation.getWorker(worker.name);
+    const response = await site.fetch(SITE + '/api/contact', {
+      method: 'POST', headers: { origin: SITE, 'content-type': 'application/json' },
+      body: JSON.stringify({ guardianName: 'Local', email: 'local@example.test', inquiryType: '見学希望',
+        grade: '1年生', consent: '同意済み' }),
+    });
+    assert.equal(response.status, 200);
+    for (let i = 0; i < 20; i++) {
+      state = await call('inspect');
+      if (state.sequence === 3 && !state.pending.length) break;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+  } else state = await call('recovery');
+  assert.equal(state.sequence, 3);
+  assert.deepEqual(state.pending, []);
+  assert.deepEqual(state.open, {});
+  assert.ok(!JSON.stringify(state).includes('example.test'));
 });

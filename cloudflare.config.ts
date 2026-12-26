@@ -17,6 +17,9 @@ export default defineConfig(({ mode }) => ({
     assets: { notFoundHandling: 'none', runWorkerFirst: ['/api/*', '/assets/sounds/*'] },
     env: {
       ASSETS: bindings.assets(),
+      ...(mode !== 'bootstrap' && {
+        MONITOR: bindings.worker({ worker: 'kikyono-violets-monitor', exportName: 'ContactEvents' }),
+      }),
       CONTACT_RECIPIENT: bindings.secret(),
       CONTACT_SIGNING_KEY: bindings.secret(),
       EMAIL: bindings.sendEmail({ allowedSenderAddresses: ['contact@notify.kikyono-violets.xyz'] }),

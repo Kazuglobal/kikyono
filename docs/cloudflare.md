@@ -7,13 +7,14 @@
 | 正規の公開先 | [kikyono-violets.xyz](https://kikyono-violets.xyz/) |
 | 別名 | `www.kikyono-violets.xyz` の閲覧リクエストをパスとクエリを保って正規 URL へ転送 |
 | Worker | `kikyono-violets`。公開対象は検査済みの `dist/` と、別に梱包するサーバー側の 3 モジュール |
-| 送信元 | `contact@notify.kikyono-violets.xyz`。受信はチームが確認した既存の 1 アドレスのみ |
+| 監視 | `kikyono-violets-monitor`。毎朝 9 時のセキュリティ日報と、異常・復旧の通知を送信 |
+| 問い合わせの送信元 | `contact@notify.kikyono-violets.xyz`。受信はチームが確認した既存の 1 アドレスのみ |
 | 保存 | `ContactQuota` の SQLite に送信枠を保存。本文、氏名、メールアドレス、IP アドレスの平文は保存しない |
 | ドメイン登録 | サーバーの移行後も Vercel で登録と更新を管理。登録契約の解約やドメイン移管は不要 |
 
 ## 移行時の確認記録
 
-2026年12月26日（日本時間）に本番を切り替えました。次回の通常更新はリポジトリ直下で `npm run check`、`npm run deploy`、`npm run verify:zone`、`npm run verify:live` の順で行います。GitHub への push だけでは配信は更新されません。以下の初回切り替え手順は移行の記録と復旧時の参考用です。
+2026年12月26日（日本時間）に本番を切り替えました。次回の通常更新はリポジトリ直下で `npm run check`、`npm run deploy`、`npm run verify:zone`、`npm run verify:live`、`npm run verify:monitor` の順で行います。GitHub への push だけでは配信は更新されません。以下の初回切り替え手順は移行の記録と復旧時の参考用です。
 
 - Cloudflare、Google、Quad9 の各公開 DNS で、ルートと `www` の配信先と送信用レコードを照合しました。Vercel では自動更新が有効です。Cloudflare 側には旧配信先を指すレコードを残していません。
 - 公開ファイル 57 件がビルドと一致し、HTTPS、転送、セキュリティヘッダー、音声の部分再生を検証しました。確認用の `workers.dev` は公開していません。
@@ -54,6 +55,30 @@
 - 正しい入力形式での送信に対しては、Worker 側でさらに制限を設けます。拠点ごとの事前制限は同じ接続元から 60 秒に 8 回です。共有の上限は 10 分間で同じメールアドレスから 3 件、同じ接続元から 5 件、全体で 10 件、直近 24 時間で 50 件です。同じ内容の再送も 10 分間抑止します。
 - 制限用の識別値は 10 分後、時刻は 24 時間後に期限切れになり、次のアラームまたは送信時に破棄します。通知失敗時にも送信枠は残ります。受信メールの保管期限と閲覧権限はチームで管理してください。
 - `429` は送信回数超過または重複、`503` は設定または制限処理の問題、`502` はメール受け付け未確認です。本文をログに記録せず、受付状況を確認してから再送します。
+
+## セキュリティ日報と異常通知
+
+`kikyono-violets-monitor` はサイトとは別の Worker です。公開ルート、`workers.dev`、プレビュー URL を持ちません。[Cron Triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/) で毎分起動し、[公開経路を使う設定](https://developers.cloudflare.com/workers/configuration/compatibility-flags/)で公式サイトを点検します。
+
+| 頻度 | 点検内容 |
+| --- | --- |
+| 毎分 | トップページの応答と HTML の一致、CSP・HSTS などのヘッダー、HTTP から HTTPS と www から正規 URL への転送、問い合わせ API の入力保護 |
+| 毎分各 1 件 | JavaScript・CSS のグループとその他のファイルのグループから各 1 件を順に選び、ビルド時のサイズ・SHA-256 と応答ヘッダーを照合。現在は順に 2 分と 54 分で一巡 |
+| 各 5 分 | NS、SPF、DKIM 公開鍵の有無と形式、DMARC の拒否設定、バウンス先 MX の 5 項目を順に確認 |
+| フォーム処理時 | 送信受付の失敗、送信制限処理の障害、拒否の集中を[非公開のサービス連携](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/rpc/)で通知 |
+
+- 毎朝 9 時（日本時間、UTC 0 時）の点検で日報を 1 通作ります。初回は監視開始からの集計です。日付をまたいで実行が遅れた場合は、再開した最初の点検で当日分を作ります。5 分以上の中断は再開時に検知します。
+- 外部への点検が失敗した場合は短時間で再確認します。異常を確認すると速報、解消すると復旧通知を送ります。同じ異常が続いても速報を繰り返しません。空の JSON が拒否されることを確認するため、定期点検で問い合わせメールは発生しません。
+- フォームで送信元、入力サイズ、送信回数により拒否された要求（403・413・429）が 5 分で 5 件以上になると通知し、拒否が 10 分間なければ解除します。攻撃と断定するものではありません。ゾーン側で遮断されて Worker に届かなかった要求は含みません。問い合わせメールの障害は、次の実際の送信受付の成功で復旧と判断します。
+- 通知は [Cloudflare Email Service](https://developers.cloudflare.com/email-service/platform/limits/) から送ります。送信元は `monitor@notify.kikyono-violets.xyz`、宛先は確認済みの 1 件を監視 Worker のシークレット `ALERT_RECIPIENT` に登録します。問い合わせ側のシークレットとは別管理です。連携で渡すのは処理結果の区分だけです。監視用の保存領域とメールには問い合わせ本文、氏名、IP アドレス、問い合わせ者の連絡先を含めません。
+- 日報の重複防止、異常の継続状態と送信待ちは `MonitorLedger` の [SQLite ストレージ](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/) で管理します。通知の送信失敗時は次回以降の点検で再試行し、間隔を最長 15 分まで延ばします。長引いて未送信が 8 件に達した場合は変化をまとめます。送信受付直後に通信が途切れると重複する可能性があります。実際の問い合わせメールを自動再送する処理はありません。
+
+### 監視の更新と確認
+
+1. 通常更新は `npm run check`、`npm run deploy` の順に実行します。サイトと監視は同じ `dist/` を使って両方を更新してください。片方の更新に失敗した場合は、稼働中のリリースと照合用データが一致する状態に戻します。切り替え途中で不一致の通知が届いたら、その後の照合結果も確認してください。
+2. 新規環境で本番に接続する場合は、最初に `node scripts/build-monitor.mjs observe` で送信機能を含まない構成を作り、`monitor/` から `npx cf deploy --prebuilt` を実行します。送信を有効にする前にリポジトリ直下で `npm run verify:monitor -- observe` を実行します。本番の有効化には `node scripts/build-monitor.mjs` で再作成し、保護された経路でシークレットを登録して監視 Worker を更新します。稼働中の監視に確認用の構成を上書きすると通知が止まります。
+3. `npm run verify:monitor` で実際の応答、公開設定、シークレット名、直近の点検履歴、未解消の異常と送信待ちを確認します。初回は Cron の反映に最大 15 分、その後 DNS の一巡に約 5 分かかります。Worker のログは `monitor-check` と `monitor-mail`、サイト側からの連携失敗は `contact-monitor-unavailable` を調べます。
+4. 日報が来ない場合は、監視 Worker の定期実行、メール送信ドメイン、確認済み宛先、迷惑メール、[Cloudflare の稼働状況](https://www.cloudflarestatus.com/)を確認します。監視と送信は Cloudflare に依存するため、広域障害中は通知が遅れることがあります。送信受付と受信箱への到着は異なります。アカウントのログイン履歴やすべての侵入を監視する機能はありません。
 
 ## 公開後の点検
 

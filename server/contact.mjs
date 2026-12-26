@@ -120,7 +120,7 @@ function notification(to, data, requestId) {
   };
 }
 
-export async function handleContact(request, env, ctx) {
+async function submitContact(request, env, ctx) {
   if (request.method !== 'POST') return reply(405);
   const url = new URL(request.url);
   const site = request.headers.get('sec-fetch-site');
@@ -151,6 +151,7 @@ export async function handleContact(request, env, ctx) {
     const quota = ctx.exports.ContactQuota.getByName('team-inbox');
     if (!await quota.reserve(keys)) return reply(429);
   } catch {
+    report(env, ctx, 'unavailable');
     return reply(503);
   }
 
@@ -162,4 +163,19 @@ export async function handleContact(request, env, ctx) {
     // The provider may have accepted the message. Never log or retry a submission here.
   }
   return reply(502);
+}
+
+// The monitor only sees a fixed outcome. Its availability must never change
+// the form response, block a submission or cause a contact email retry.
+function report(env, ctx, outcome) {
+  if (!env.MONITOR) return;
+  ctx.waitUntil(Promise.resolve().then(() => env.MONITOR.report(outcome))
+    .catch(() => console.warn('contact-monitor-unavailable')));
+}
+
+export async function handleContact(request, env, ctx) {
+  const response = await submitContact(request, env, ctx);
+  const outcome = { 200: 'sent', 403: 'blocked', 413: 'blocked', 429: 'blocked', 502: 'failed' }[response.status];
+  if (outcome) report(env, ctx, outcome);
+  return response;
 }
