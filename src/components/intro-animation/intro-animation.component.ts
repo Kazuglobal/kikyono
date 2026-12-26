@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  CUSTOM_ELEMENTS_SCHEMA,
   OnDestroy,
   OnInit,
   output,
@@ -12,7 +11,6 @@ import {
   selector: 'app-intro-animation',
   templateUrl: './intro-animation.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class IntroAnimationComponent implements OnInit, OnDestroy {
   readonly animationFinished = output<void>();

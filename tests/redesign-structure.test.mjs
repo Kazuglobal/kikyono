@@ -1,68 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
-const root = 'C:/Users/s1598/Downloads/桔梗野バイオレッツ少年野球チーム';
 
 function read(relativePath) {
-  return readFileSync(resolve(root, relativePath), 'utf8');
+  return readFileSync(new URL('../' + relativePath, import.meta.url), 'utf8');
 }
 
-test('main landing page contains the approved redesign section headings', () => {
+test('main page keeps its hero and team, schedule, voice, joining and gallery sections', () => {
   const template = read('src/app.component.html');
-
-  for (const expected of [
-    '一球に想いを込めて、',
-    '新入部員',
-    '大歓迎',
-    'チーム紹介',
-    'OUR VALUES',
-    'MEMBERS',
-    'ACHIEVEMENTS',
-    'SCHEDULE',
-    'MEMBER\'S VOICE',
-  ]) {
-    assert.match(template, new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  for (const text of ['打て、走れ、', '笑え。', 'チーム紹介', '主な大会実績', 'スケジュール',
+    '選手・保護者の声', '入団案内', 'ギャラリー', '体験申込・お問い合わせはこちら']) {
+    assert.ok(template.includes(text), text);
   }
 });
 
-test('header matches the approved navigation labels', () => {
-  const template = read('src/components/header/header.component.html');
-  const component = read('src/components/header/header.component.ts');
-  const headerSource = `${template}\n${component}`;
-
-  for (const expected of [
-    'ホーム',
-    'チーム紹介',
-    '活動内容',
-    'スケジュール',
-    '大会実績',
-    '保護者の声',
-    '入団案内',
-    'お問い合わせ',
-    '体験入部はこちら',
-  ]) {
-    assert.match(headerSource, new RegExp(expected.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  }
+test('header links reach sections on this page, including the contact form', () => {
+  const menu = read('src/components/header/header.component.ts');
+  const template = read('src/app.component.html') + read('src/components/footer/footer.component.html');
+  const links = [...menu.matchAll(/path: '#([^']+)', label: '([^']+)'/g)];
+  assert.deepEqual(links.map(link => link[2]), ['ホーム', 'チーム紹介', '大会実績', 'スケジュール', '入団案内', 'お問い合わせ']);
+  for (const [, id] of links) assert.ok(template.includes('id="' + id + '"'), id);
+  assert.match(read('src/components/header/header.component.html'), /体験入団する/);
 });
 
-test('intro and footer contain the redesigned brand framing', () => {
+test('intro and footer keep the brand and direct visitors to the contact form', () => {
   const intro = read('src/components/intro-animation/intro-animation.component.html');
   const footer = read('src/components/footer/footer.component.html');
-
   assert.match(intro, /KIKYONO/i);
   assert.match(intro, /VIOLETS/i);
-  assert.match(footer, /violets\.baseball@gmail\.com/i);
-  assert.match(footer, /体験入部はこちら/);
+  assert.match(intro, /一球に想いを込めて/);
+  assert.match(footer, /KIKYONO VIOLETS BASEBALL TEAM/);
+  assert.match(footer, /aria-label="お問い合わせフォーム"/);
+  assert.match(footer, /type="submit"/);
+  assert.doesNotMatch(footer, /mailto:|@gmail\.com/i);
 });
 
-test('main page uses replaceable wireframes instead of fixed photo elements', () => {
+test('gallery and player introduction reference local assets with descriptive alternatives', () => {
   const template = read('src/app.component.html');
-  const component = read('src/app.component.ts');
-  const source = `${template}\n${component}`;
-
-  assert.doesNotMatch(template, /<img\b/i);
-  assert.match(template, /photo-wireframe/);
-  assert.match(source, /差し替え用/);
+  const gallery = template.slice(template.indexOf('<section id="gallery"')).split('</section>')[0];
+  const images = [...gallery.matchAll(/<source type="image\/webp" srcset="([^"]+)"\s*\/>\s*<img\s+src="([^"]+)"\s+alt="([^"]+)"/g)];
+  assert.equal(images.length, 6);
+  for (const [, webp, src] of images) {
+    assert.match(src, /^\/assets\/images\/[\w-]+\.jpg$/);
+    assert.equal(webp, src.replace(/\.jpg$/, '.webp'));
+  }
+  const players = [...read('src/app.component.ts').matchAll(/src: '(\/assets\/images\/player-intro\/player-\d+)\.png', webp: '([^']+)', alt: '[^']+'/g)];
+  assert.equal(players.length, 11);
+  for (const [, base, webp] of players) assert.equal(webp, base + '.webp');
 });

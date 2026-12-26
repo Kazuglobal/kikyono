@@ -1,0 +1,8 @@
+# Keep the production entry point and Worker source consistent across checkouts.
+/index.html text eol=lf
+/server/*.mjs text eol=lf
+
+# Direct copies must match the bytes of the published static assets.
+/public/robots.txt text eol=crlf
+/public/sitemap.xml text eol=crlf
+/assets/images/baseball-icon.svg text eol=crlf

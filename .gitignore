@@ -33,3 +33,23 @@ dist-ssr
 # Python bytecode (scripts/optimize-images.py)
 __pycache__/
 *.pyc
+
+# Local secrets, deployment metadata and private keys
+.env
+.env.*
+!.env.example
+.vercel/
+.clasprc.json
+.clasp.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Cloudflare build output and local secrets
+.cloudflare/
+.dev.vars
+.dev.vars.*
+
+# Local rollback copy of the retired form and its private project metadata
+/google-apps-script/

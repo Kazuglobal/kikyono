@@ -2,7 +2,6 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
-  CUSTOM_ELEMENTS_SCHEMA,
   ElementRef,
   OnDestroy,
   ViewChild,
@@ -104,7 +103,6 @@ interface PlayerIntroItem {
   templateUrl: './app.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [HeaderComponent, FooterComponent, IntroAnimationComponent],
-  schemas: [CUSTOM_ELEMENTS_SCHEMA],
 })
 export class AppComponent implements AfterViewInit, OnDestroy {
   @ViewChild('teamAudio') private readonly teamAudio?: ElementRef<HTMLAudioElement>;

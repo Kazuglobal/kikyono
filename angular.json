@@ -20,25 +20,45 @@
             "tsConfig": "tsconfig.json",
             "assets": [
               {
-                "glob": "**/*",
+                "glob": "images/{about-baseball-small,achievements-card,annual-schedule-card,baseball-icon,hero-firstview-generated,hero-firstview-generated-mobile,hero-team-desktop,intro-team-[1-5],join-promo-card,og-image}.{png,webp,svg,jpg}",
                 "input": "assets",
                 "output": "/assets"
               },
               {
-                "glob": "**/*",
+                "glob": "images/player-intro/player-??.{png,webp}",
+                "input": "assets",
+                "output": "/assets"
+              },
+              {
+                "glob": "sounds/yakyu-shoyouze.mp3",
+                "input": "assets",
+                "output": "/assets"
+              },
+              {
+                "glob": "{apple-touch-icon.png,favicon.ico,robots.txt,sitemap.xml}",
                 "input": "public",
                 "output": "/"
               }
+            ],
+            "styles": [
+              "src/styles.css"
             ]
           },
           "configurations": {
             "production": {
               "outputHashing": "all",
               "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
                 "fonts": {
                   "inline": false
                 }
-              }
+              },
+              "subresourceIntegrity": true,
+              "sourceMap": false
             },
             "development": {
               "optimization": false,
